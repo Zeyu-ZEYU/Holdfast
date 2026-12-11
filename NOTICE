@@ -1,0 +1,10 @@
+Holdfast
+Copyright 2026 The Holdfast Authors
+
+This product includes software developed at the AIBrix project
+(https://github.com/vllm-project/aibrix), under aibrix/, which is licensed
+under the Apache License, Version 2.0. Its own notices are in
+aibrix/LICENSE.
+
+The files under loadgen/lengths/ are derived from public traces; the sources
+and their licences are named in loadgen/README.md.

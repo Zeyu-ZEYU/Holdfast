@@ -1,0 +1,54 @@
+# NVIDIA Dynamo: the router configured for the policy Queue-length cap.
+#
+# The frontend takes this file with --router-policy-config. It gives the router one class of
+# requests with a queue, ordered by deadline, and a limit on how many requests may wait:
+#
+#   queue_policy: edf                  the request with the earliest due time is dispatched first.
+#                                      A request without a due time sorts after every request that
+#                                      has one, and requests without one keep their arrival order,
+#                                      so a class without a budget dispatches first in, first out.
+#   slo_ttft_ms                        the due time of a request of the class: its arrival plus this
+#                                      budget. The classes below are the timeouts that the clients
+#                                      of the experiments wait for the first token, and a client
+#                                      that states its timeout names its class in the request header
+#                                      x-dynamo-meta-policy-class (loadgen/client.py sends it with
+#                                      --timeout-class-header). A client that states no timeout
+#                                      sends no class and lands in the default class, which has no
+#                                      budget.
+#   request_queue_limit_per_worker     the requests that may wait, per discovered endpoint. The
+#                                      router multiplies it by the number of endpoints, so the
+#                                      limit of the pool is this number times the replicas. A
+#                                      request that arrives when the limit is reached is rejected
+#                                      at once with HTTP 529.
+#
+# The paper sets the cap to the requests that the pool dispatches in 29 s. With a rate limit of R
+# requests per second and N replicas, that is round(29 * R / N) per worker. The value below is for
+# a pool of 16 replicas and a rate limit of 48 requests per second: round(29 * 48 / 16) = 87.
+#
+# Set DYN_HTTP_OVERLOAD_STATUS_CODE=429 so that a rejected request answers 429, as the other
+# gateways of the comparison do, and the clients retry it.
+#
+# Checked against dynamo at commit a59679f: the policy-class queues, their fields and the behavior
+# of edf are documented in
+# docs/fern/pages/developer-guide/knowledge-base/modular-components/router/configuration-and-tuning.md.
+default_policy_class: no-stated-timeout
+
+policy_classes:
+  # Clients that state no timeout: no budget, so these requests keep their arrival order.
+  - name: no-stated-timeout
+    quantum: 1000
+    queue_policy: edf
+    request_queue_limit_per_worker: 87
+
+  # Clients that state a timeout name the class of that timeout. The experiments use 15 s and 60 s.
+  - name: t15
+    quantum: 1000
+    queue_policy: edf
+    slo_ttft_ms: 15000
+    request_queue_limit_per_worker: 87
+
+  - name: t60
+    quantum: 1000
+    queue_policy: edf
+    slo_ttft_ms: 60000
+    request_queue_limit_per_worker: 87

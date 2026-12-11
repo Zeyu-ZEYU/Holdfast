@@ -1,0 +1,4 @@
+# The Python parts: the clients, the emulated engines, the prototype gateway and the analysis.
+# Python 3.9 or newer.
+aiohttp>=3.9
+matplotlib>=3.7

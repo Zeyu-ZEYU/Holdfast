@@ -1,0 +1,54 @@
+# llm-d-router: the endpoint picker configured for the policy Hold all (60 s).
+#
+# Flow control is the queue of llm-d. With the feature gate below it holds a request while every
+# endpoint of the pool is saturated, dispatches held requests in first-in-first-out order, which is
+# its default ordering, and sheds a request once it has waited as long as defaultRequestTTL. Those
+# 60 seconds are the wait bound of the policy, and they are also llm-d's own default.
+#
+# maxRequests is the number of requests that may wait at once. It is set high enough that the
+# experiments do not reach it, so that the wait bound alone decides how long a request waits.
+#
+# The three scorers below are the endpoint picker's own defaults: they choose the endpoint, not
+# whether a request waits. Point metrics-data-source at the port on which the engines serve their
+# metrics if it is not 8000.
+#
+# Checked against llm-d-router at commit 8aee2f85: pkg/epp/flowcontrol/config.go names the feature
+# gate, apix/config/v1/endpointpickerconfig_types.go defines flowControl, and
+# config/charts/routerlib/templates/_config.yaml is the default plugin set.
+apiVersion: llm-d.ai/v1
+kind: EndpointPickerConfig
+featureGates:
+- flowControl
+plugins:
+- type: queue-scorer
+- type: kv-cache-utilization-scorer
+- type: prefix-cache-scorer
+- type: metrics-data-source
+  parameters:
+    scheme: "http"
+    path: "/metrics"
+    port: 8000
+- type: core-metrics-extractor
+- type: vllminference-parser
+- type: passthrough-parser
+- type: utilization-detector
+flowControl:
+  # The wait bound: a request that cannot be dispatched within it is shed.
+  defaultRequestTTL: 60s
+  # The number of requests that may wait at once.
+  maxRequests: "100k"
+  saturationDetector:
+    pluginRef: utilization-detector
+schedulingProfiles:
+- name: default
+  plugins:
+  - pluginRef: queue-scorer
+    weight: 2
+  - pluginRef: kv-cache-utilization-scorer
+    weight: 2
+  - pluginRef: prefix-cache-scorer
+    weight: 3
+requestHandler:
+  parsers:
+  - pluginRef: vllminference-parser
+  - pluginRef: passthrough-parser

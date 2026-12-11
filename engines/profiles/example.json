@@ -1,0 +1,5 @@
+{
+  "first_token_base_seconds": 0.03,
+  "seconds_per_prompt_token": [[1, 0.00002], [32, 0.0002]],
+  "seconds_per_output_token": [[1, 0.02], [32, 0.11], [128, 0.55]]
+}
